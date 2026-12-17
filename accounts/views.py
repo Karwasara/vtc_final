@@ -34,7 +34,15 @@ def register_view(request):
         form = CustomUserCreationForm()
     return render(request, 'accounts/register.html', {'form': form})
 
-
+@never_cache
+def captcha_image_view(request):
+    """Generate a new CAPTCHA image and store its code in the session."""
+    code = store_captcha_in_session(request)
+    png_bytes = render_captcha_png(code)
+    response = HttpResponse(png_bytes, content_type='image/png')
+    response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    response['Pragma'] = 'no-cache'
+    return response
 
 def login_view(request):
     if request.user.is_authenticated:
