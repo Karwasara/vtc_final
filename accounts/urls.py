@@ -8,7 +8,7 @@ urlpatterns = [
     path('login/', login_view, name='login'),
     path('logout/', custom_logout_view, name='logout'),
     path('', login_view, name='login'),
-    
+    path('captcha/', captcha_image_view, name='captcha_image'),
     path('home/', views.home, name='home'),
     path('password_change/', auth_views.PasswordChangeView.as_view(
         template_name='accounts/password_change.html',
