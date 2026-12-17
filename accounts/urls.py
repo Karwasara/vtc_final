@@ -1,5 +1,6 @@
 from django.urls import path
 from .views import custom_logout_view, login_view, register_view
+from .views import captcha_image_view, custom_logout_view, login_view, register_view
 from django.contrib.auth import views as auth_views
 from . import views
 app_name = 'accounts'
