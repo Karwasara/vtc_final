@@ -52,6 +52,35 @@
                 {{ form.password.errors }}
             </div>
 
+            <!-- CAPTCHA -->
+            <div>
+                <label for="{{ form.captcha.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">
+                    Security Verification (CAPTCHA)
+                </label>
+
+                <div class="captcha-row">
+                    <img id="captcha-image"
+                         src="{% url 'accounts:captcha_image' %}?t={% now 'U' %}"
+                         alt="CAPTCHA security code"
+                         class="captcha-img" />
+                    <button type="button"
+                            id="refresh-captcha-btn"
+                            class="captcha-refresh-btn"
+                            title="Refresh CAPTCHA"
+                            aria-label="Refresh CAPTCHA">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                        </svg>
+                        Refresh
+                    </button>
+                </div>
+
+                {{ form.captcha }}
+
+                {{ form.captcha.errors }}
+            </div>
+
             <!-- Login Button -->
             <button type="submit"
                 class="w-full bg-brand-blue text-white py-2.5 rounded-lg font-medium hover:bg-brand-hover transition duration-200 shadow">
@@ -63,6 +92,24 @@
     </div>
 
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const refreshBtn = document.getElementById('refresh-captcha-btn');
+        const captchaImg = document.getElementById('captcha-image');
+        const captchaInput = document.getElementById('{{ form.captcha.id_for_label }}');
+
+        if (refreshBtn && captchaImg) {
+            refreshBtn.addEventListener('click', function () {
+                captchaImg.src = "{% url 'accounts:captcha_image' %}?t=" + Date.now();
+                if (captchaInput) {
+                    captchaInput.value = '';
+                    captchaInput.focus();
+                }
+            });
+        }
+    });
+</script>
 
 <style>
 
@@ -79,6 +126,50 @@ input:focus{
     outline:none;
     border-color:#004B87;
     box-shadow:0 0 0 2px rgba(0,75,135,0.15);
+}
+
+.captcha-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.captcha-img {
+    width: 180px;
+    height: 56px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background-color: #f1f5f9;
+    object-fit: contain;
+}
+
+.captcha-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background-color: #f8fafc;
+    color: #004B87;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.captcha-refresh-btn:hover {
+    background-color: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+.errorlist {
+    color: #dc2626;
+    font-size: 13px;
+    margin-top: 4px;
+    list-style: none;
+    padding-left: 0;
 }
 
 </style>
