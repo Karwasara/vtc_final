@@ -1,5 +1,6 @@
 import io
 import math
+import os
 import secrets
 import time
 
@@ -48,6 +49,30 @@ def verify_captcha(request, user_input):
     return True, None
 
 
+def _load_captcha_font(size=30):
+    """Load a readable font across Linux/Windows and older/newer Pillow versions."""
+    font_candidates = [
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/liberation/LiberationSans-Bold.ttf',
+        'C:/Windows/Fonts/arialbd.ttf',
+        'arial.ttf',
+    ]
+    for path in font_candidates:
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size=size), False
+            except (OSError, ImportError):
+                continue
+
+    try:
+        return ImageFont.load_default(size=size), False
+    except (TypeError, ImportError):
+        # Older Pillow (<10.1) or builds without FreeType
+        return ImageFont.load_default(), True
+
+
 def render_captcha_png(code, width=180, height=56):
     """Render the given CAPTCHA code as a noisy PNG image and return bytes."""
     bg_r = 240 + secrets.randbelow(12)
@@ -91,19 +116,31 @@ def render_captcha_png(code, width=180, height=56):
         )
         draw.point((dx, dy), fill=dot_color)
 
-    font = ImageFont.load_default(size=30)
+    font, is_tiny_bitmap_font = _load_captcha_font(size=30)
     slot_width = (width - 20) // max(len(code), 1)
 
     for idx, ch in enumerate(code):
-        glyph_img = Image.new('RGBA', (44, 48), (0, 0, 0, 0))
-        glyph_draw = ImageDraw.Draw(glyph_img)
-        text_color = (
-            secrets.randbelow(40),
-            45 + secrets.randbelow(55),
-            100 + secrets.randbelow(60),
-            255,
-        )
-        glyph_draw.text((10, 6), ch, font=font, fill=text_color)
+        if is_tiny_bitmap_font:
+            glyph_img = Image.new('RGBA', (16, 18), (0, 0, 0, 0))
+            glyph_draw = ImageDraw.Draw(glyph_img)
+            text_color = (
+                secrets.randbelow(40),
+                45 + secrets.randbelow(55),
+                100 + secrets.randbelow(60),
+                255,
+            )
+            glyph_draw.text((3, 3), ch, font=font, fill=text_color)
+            glyph_img = glyph_img.resize((36, 42), resample=Image.NEAREST)
+        else:
+            glyph_img = Image.new('RGBA', (44, 48), (0, 0, 0, 0))
+            glyph_draw = ImageDraw.Draw(glyph_img)
+            text_color = (
+                secrets.randbelow(40),
+                45 + secrets.randbelow(55),
+                100 + secrets.randbelow(60),
+                255,
+            )
+            glyph_draw.text((10, 6), ch, font=font, fill=text_color)
 
         angle = secrets.randbelow(37) - 18
         rotated = glyph_img.rotate(angle, resample=Image.BICUBIC, expand=True)
