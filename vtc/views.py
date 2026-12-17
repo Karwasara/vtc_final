@@ -883,8 +883,11 @@ def sync_biometric_attendance(request):
 # MCL BIOMETRIC API
 # ==========================================================
 
+# ==========================================================
+# MCL BIOMETRIC API
+# ==========================================================
+
 import requests
-import json
 
 from datetime import date, datetime
 from django.http import JsonResponse
@@ -915,11 +918,11 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
             to_date__gte=to_date
         ).select_related("worker")
 
-        creator_ids = list(set([
-            s.created_by_id
-            for s in active_schedules
-            if s.created_by_id
-        ]))
+        creator_ids = list(set(
+            schedule.created_by_id
+            for schedule in active_schedules
+            if schedule.created_by_id
+        ))
 
         if not creator_ids:
             return []
@@ -929,9 +932,9 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         ).values("id", "subsidiary_id")
 
         user_to_subsidiary = {
-            u["id"]: u["subsidiary_id"]
-            for u in users
-            if u["subsidiary_id"] is not None
+            user["id"]: user["subsidiary_id"]
+            for user in users
+            if user["subsidiary_id"] is not None
         }
 
         mcl_subsidiary_ids = list(
@@ -946,18 +949,21 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         for schedule in active_schedules:
 
             creator_id = schedule.created_by_id
-            sub_id = user_to_subsidiary.get(creator_id)
+            subsidiary_id = user_to_subsidiary.get(creator_id)
 
-            if sub_id in mcl_subsidiary_ids:
+            if subsidiary_id in mcl_subsidiary_ids:
 
                 if schedule.worker and schedule.worker.aadhar_number:
 
-                    employee_codes.append(
+                    aadhaar_number = (
                         schedule.worker.aadhar_number
                         .replace(" ", "")
                         .replace("-", "")
                         .strip()
                     )
+
+                    if aadhaar_number:
+                        employee_codes.append(aadhaar_number)
 
         employee_code = ",".join(sorted(set(employee_codes)))
 
@@ -982,36 +988,35 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
     }
 
     # ------------------------------------------------------
-    # API REQUEST
+    # API REQUEST - EQUIVALENT TO SUPPLIED CURL COMMAND
     # ------------------------------------------------------
 
+    response = None
+
     try:
-
-        request_payload = json.dumps(payload)
-
-        response = requests.request(
-            "POST",
-            url,
-            headers=headers,
-            data=request_payload,
-            timeout=60
-        )
-
-        # --------------------------------------------------
-        # DEBUG LOGGING
-        # --------------------------------------------------
 
         print("=" * 80)
         print("MCL BIOMETRIC API REQUEST")
         print("=" * 80)
 
-        print("URL          :", response.request.url)
-        print("Method       :", response.request.method)
+        print("URL          :", url)
+        print("Method       : POST")
 
         print("Request Body :", {
             **payload,
             "password": "********"
         })
+
+        response = requests.post(
+            url,
+            headers=headers,
+            json=payload,
+            timeout=60
+        )
+
+        # --------------------------------------------------
+        # RESPONSE DEBUG LOGGING
+        # --------------------------------------------------
 
         print("Status Code  :", response.status_code)
         print("Response     :", response.text)
@@ -1019,12 +1024,17 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         print("=" * 80)
 
         # --------------------------------------------------
-        # RESPONSE HANDLING
+        # HTTP STATUS VALIDATION
         # --------------------------------------------------
 
         response.raise_for_status()
 
+        # --------------------------------------------------
+        # JSON RESPONSE HANDLING
+        # --------------------------------------------------
+
         response_data = response.json()
+
         status = "success"
 
     except requests.exceptions.HTTPError as e:
@@ -1033,8 +1043,25 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
 
         response_data = {
             "error": str(e),
-            "status_code": response.status_code if 'response' in locals() else None,
-            "response": response.text if 'response' in locals() else ""
+            "status_code": response.status_code if response else None,
+            "response": response.text if response else ""
+        }
+
+    except requests.exceptions.Timeout:
+
+        status = "failed"
+
+        response_data = {
+            "error": "MCL biometric API request timed out."
+        }
+
+    except requests.exceptions.ConnectionError as e:
+
+        status = "failed"
+
+        response_data = {
+            "error": "Unable to connect to MCL biometric API.",
+            "details": str(e)
         }
 
     except requests.exceptions.RequestException as e:
@@ -1050,8 +1077,8 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         status = "failed"
 
         response_data = {
-            "error": "Invalid JSON response",
-            "response": response.text if 'response' in locals() else ""
+            "error": "Invalid JSON response received from MCL API.",
+            "response": response.text if response else ""
         }
 
     # ------------------------------------------------------
@@ -1069,12 +1096,16 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         employee_code=employee_code,
         from_date=from_date,
         to_date=to_date,
-        request_payload=payload,
+        request_payload={
+            **payload,
+            "password": "********"
+        },
         response_payload=response_data,
         status=status
     )
 
     return response_data
+
 
 
 
