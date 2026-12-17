@@ -889,28 +889,15 @@ def sync_biometric_attendance(request):
 
 import requests
 
-from datetime import date, datetime
-from django.http import JsonResponse
-from django.utils import timezone
-
-from .models import (
-    TrainingSchedule,
-    BiometricAPILog,
-    BiometricAttendanceRaw,
-)
-
-from accounts.models import (
-    SubsidiaryMaster,
-    CustomUser,
-)
+from .models import TrainingSchedule, BiometricAPILog
+from accounts.models import SubsidiaryMaster, CustomUser
 
 
 def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
 
     # ------------------------------------------------------
-    # GET EMPLOYEE IDs IF NOT SUPPLIED
+    # Get Employee IDs if not supplied
     # ------------------------------------------------------
-
     if not employee_code:
 
         active_schedules = TrainingSchedule.objects.filter(
@@ -918,11 +905,11 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
             to_date__gte=to_date
         ).select_related("worker")
 
-        creator_ids = list(set(
-            schedule.created_by_id
-            for schedule in active_schedules
-            if schedule.created_by_id
-        ))
+        creator_ids = list(set([
+            s.created_by_id
+            for s in active_schedules
+            if s.created_by_id
+        ]))
 
         if not creator_ids:
             return []
@@ -932,9 +919,9 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         ).values("id", "subsidiary_id")
 
         user_to_subsidiary = {
-            user["id"]: user["subsidiary_id"]
-            for user in users
-            if user["subsidiary_id"] is not None
+            u["id"]: u["subsidiary_id"]
+            for u in users
+            if u["subsidiary_id"] is not None
         }
 
         mcl_subsidiary_ids = list(
@@ -949,32 +936,36 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         for schedule in active_schedules:
 
             creator_id = schedule.created_by_id
-            subsidiary_id = user_to_subsidiary.get(creator_id)
+            sub_id = user_to_subsidiary.get(creator_id)
 
-            if subsidiary_id in mcl_subsidiary_ids:
+            if sub_id in mcl_subsidiary_ids:
 
                 if schedule.worker and schedule.worker.aadhar_number:
 
-                    aadhaar_number = (
+                    employee_codes.append(
                         schedule.worker.aadhar_number
                         .replace(" ", "")
                         .replace("-", "")
                         .strip()
                     )
 
-                    if aadhaar_number:
-                        employee_codes.append(aadhaar_number)
-
         employee_code = ",".join(sorted(set(employee_codes)))
 
     # ------------------------------------------------------
-    # MCL BIOMETRIC API CONFIGURATION
+    # MCL API
     # ------------------------------------------------------
 
     url = "https://dev.mclbiometric.in/notification/api/getAtt"
 
     headers = {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/138.0.0.0 Safari/537.36"
+        ),
+        "Referer": "https://dev.mclbiometric.in/",
     }
 
     payload = {
@@ -983,58 +974,30 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         "password": "welcome123",
         "fromdt": str(from_date),
         "todt": str(to_date),
-        "empids": employee_code,
-        "empType": "EMP"
+        "empids": employee_code
     }
-
-    # ------------------------------------------------------
-    # API REQUEST - EQUIVALENT TO SUPPLIED CURL COMMAND
-    # ------------------------------------------------------
-
-    response = None
 
     try:
 
-        print("=" * 80)
-        print("MCL BIOMETRIC API REQUEST")
-        print("=" * 80)
-
-        print("URL          :", url)
-        print("Method       : POST")
-
-        print("Request Body :", {
-            **payload,
-            "password": "********"
-        })
-
         response = requests.post(
             url,
+            json=payload,          # IMPORTANT
             headers=headers,
-            json=payload,
             timeout=60
         )
 
-        # --------------------------------------------------
-        # RESPONSE DEBUG LOGGING
-        # --------------------------------------------------
-
-        print("Status Code  :", response.status_code)
-        print("Response     :", response.text)
-
         print("=" * 80)
-
-        # --------------------------------------------------
-        # HTTP STATUS VALIDATION
-        # --------------------------------------------------
+        print("URL          :", response.request.url)
+        print("Method       :", response.request.method)
+        print("Request Body :", response.request.body)
+        print("Status Code  :", response.status_code)
+        print("Headers Sent :", response.request.headers)
+        print("Response     :", response.text)
+        print("=" * 80)
 
         response.raise_for_status()
 
-        # --------------------------------------------------
-        # JSON RESPONSE HANDLING
-        # --------------------------------------------------
-
         response_data = response.json()
-
         status = "success"
 
     except requests.exceptions.HTTPError as e:
@@ -1043,25 +1006,8 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
 
         response_data = {
             "error": str(e),
-            "status_code": response.status_code if response else None,
-            "response": response.text if response else ""
-        }
-
-    except requests.exceptions.Timeout:
-
-        status = "failed"
-
-        response_data = {
-            "error": "MCL biometric API request timed out."
-        }
-
-    except requests.exceptions.ConnectionError as e:
-
-        status = "failed"
-
-        response_data = {
-            "error": "Unable to connect to MCL biometric API.",
-            "details": str(e)
+            "status_code": response.status_code if 'response' in locals() else None,
+            "response": response.text if 'response' in locals() else ""
         }
 
     except requests.exceptions.RequestException as e:
@@ -1077,35 +1023,23 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         status = "failed"
 
         response_data = {
-            "error": "Invalid JSON response received from MCL API.",
-            "response": response.text if response else ""
+            "error": "Invalid JSON response",
+            "response": response.text if 'response' in locals() else ""
         }
 
-    # ------------------------------------------------------
-    # FINAL STATUS
-    # ------------------------------------------------------
-
-    print("MCL API Status:", status)
+    print("Status:", status)
     print("Response Data:", response_data)
-
-    # ------------------------------------------------------
-    # SAVE API LOG
-    # ------------------------------------------------------
 
     BiometricAPILog.objects.create(
         employee_code=employee_code,
         from_date=from_date,
         to_date=to_date,
-        request_payload={
-            **payload,
-            "password": "********"
-        },
+        request_payload=payload,
         response_payload=response_data,
         status=status
     )
 
     return response_data
-
 
 
 
