@@ -1,3 +1,4 @@
+
 {% extends 'common/base.html' %}
 {% load static %}
 
@@ -9,12 +10,9 @@
 
     <div class="w-full max-w-md bg-white rounded-xl shadow-lg border border-gray-200 p-8">
 
-        <!-- Logo -->
+        <!-- Header -->
         <div class="text-center mb-6">
-          <!--  <img src="{% static 'cil_new_logo.png' %}" 
-                 alt="Coal India Logo"
-                 class="h-16 mx-auto">
--->
+
             <h2 class="text-xl font-semibold text-brand-blue mt-4 flex items-center justify-center gap-2">
                 <i class="bi bi-box-arrow-in-right"></i>
                 Sign In
@@ -23,68 +21,116 @@
             <p class="text-sm text-gray-500 mt-1">
                 Access the VTC Portal securely
             </p>
+
         </div>
 
-        <!-- Form -->
-        <form method="post" class="space-y-5">
+        <!-- Login Form -->
+        <form method="post"
+              class="space-y-5"
+              autocomplete="off">
+
             {% csrf_token %}
+
             {{ form.non_field_errors }}
 
             <!-- Username -->
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">
+
+                <label for="{{ form.username.id_for_label }}"
+                       class="block text-sm font-medium text-gray-700 mb-1">
                     Username
                 </label>
 
                 {{ form.username }}
 
                 {{ form.username.errors }}
+
             </div>
 
             <!-- Password -->
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">
+
+                <label for="{{ form.password.id_for_label }}"
+                       class="block text-sm font-medium text-gray-700 mb-1">
                     Password
                 </label>
 
                 {{ form.password }}
 
                 {{ form.password.errors }}
+
             </div>
 
             <!-- CAPTCHA -->
             <div>
-                <label for="{{ form.captcha.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">
+
+                <label for="{{ form.captcha.id_for_label }}"
+                       class="block text-sm font-medium text-gray-700 mb-1">
                     Security Verification (CAPTCHA)
                 </label>
 
                 <div class="captcha-row">
-                    <img id="captcha-image"
-                         src="{% url 'accounts:captcha_image' %}?t={% now 'U' %}"
-                         alt="CAPTCHA security code"
-                         class="captcha-img" />
-                    <button type="button"
-                            id="refresh-captcha-btn"
-                            class="captcha-refresh-btn"
-                            title="Refresh CAPTCHA"
-                            aria-label="Refresh CAPTCHA">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+
+                    <div class="captcha-image-container">
+
+                        <img
+                            id="captcha-image"
+                            src="{% url 'accounts:captcha_image' %}?t={% now 'U' %}"
+                            alt="CAPTCHA security code"
+                            class="captcha-img"
+                        />
+
+                        <div id="captcha-error"
+                             class="captcha-error"
+                             style="display:none;">
+                            CAPTCHA image failed to load.
+                        </div>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        id="refresh-captcha-btn"
+                        class="captcha-refresh-btn"
+                        title="Refresh CAPTCHA"
+                        aria-label="Refresh CAPTCHA">
+
+                        <svg width="16"
+                             height="16"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round"
+                             aria-hidden="true">
+
                             <polyline points="23 4 23 10 17 10"></polyline>
+
                             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+
                         </svg>
+
                         Refresh
+
                     </button>
+
                 </div>
 
+                <!-- CAPTCHA Input -->
                 {{ form.captcha }}
 
                 {{ form.captcha.errors }}
+
             </div>
 
             <!-- Login Button -->
-            <button type="submit"
+            <button
+                type="submit"
                 class="w-full bg-brand-blue text-white py-2.5 rounded-lg font-medium hover:bg-brand-hover transition duration-200 shadow">
+
                 Login
+
             </button>
 
         </form>
@@ -93,83 +139,248 @@
 
 </div>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const refreshBtn = document.getElementById('refresh-captcha-btn');
-        const captchaImg = document.getElementById('captcha-image');
-        const captchaInput = document.getElementById('{{ form.captcha.id_for_label }}');
 
-        if (refreshBtn && captchaImg) {
-            refreshBtn.addEventListener('click', function () {
-                captchaImg.src = "{% url 'accounts:captcha_image' %}?t=" + Date.now();
-                if (captchaInput) {
-                    captchaInput.value = '';
-                    captchaInput.focus();
-                }
-            });
+<!-- CAPTCHA JavaScript -->
+<script>
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    const refreshBtn = document.getElementById('refresh-captcha-btn');
+
+    const captchaImg = document.getElementById('captcha-image');
+
+    const captchaInput = document.getElementById(
+        '{{ form.captcha.id_for_label }}'
+    );
+
+    const captchaError = document.getElementById('captcha-error');
+
+
+    // CAPTCHA image loading error
+    if (captchaImg) {
+
+        captchaImg.addEventListener('error', function () {
+
+            captchaImg.style.display = 'none';
+
+            if (captchaError) {
+                captchaError.style.display = 'block';
+            }
+
+            console.error(
+                'CAPTCHA image loading failed:',
+                captchaImg.src
+            );
+
+        });
+
+
+        // CAPTCHA image loaded successfully
+        captchaImg.addEventListener('load', function () {
+
+            captchaImg.style.display = 'block';
+
+            if (captchaError) {
+                captchaError.style.display = 'none';
+            }
+
+        });
+
+    }
+
+
+    // Refresh CAPTCHA
+    function refreshCaptcha() {
+
+        if (!captchaImg) {
+            return;
         }
-    });
+
+        captchaImg.style.display = 'block';
+
+        if (captchaError) {
+            captchaError.style.display = 'none';
+        }
+
+        // Generate a fresh CAPTCHA using a unique URL
+        captchaImg.src =
+            "{% url 'accounts:captcha_image' %}?t=" + Date.now();
+
+
+        // Clear previous CAPTCHA input
+        if (captchaInput) {
+
+            captchaInput.value = '';
+
+            captchaInput.focus();
+
+        }
+
+    }
+
+
+    // Refresh button event
+    if (refreshBtn) {
+
+        refreshBtn.addEventListener(
+            'click',
+            refreshCaptcha
+        );
+
+    }
+
+});
+
 </script>
 
+
+<!-- Page CSS -->
 <style>
 
-/* Style Django Inputs */
+/* Django Form Inputs */
+
 input {
     width: 100%;
     border: 1px solid #d1d5db;
     border-radius: 8px;
     padding: 10px 12px;
     font-size: 14px;
+    box-sizing: border-box;
 }
 
-input:focus{
-    outline:none;
-    border-color:#004B87;
-    box-shadow:0 0 0 2px rgba(0,75,135,0.15);
+input:focus {
+    outline: none;
+    border-color: #004B87;
+    box-shadow: 0 0 0 2px rgba(0,75,135,0.15);
 }
+
+
+/* CAPTCHA Row */
 
 .captcha-row {
+
     display: flex;
     align-items: center;
     gap: 10px;
     margin-bottom: 10px;
+
+}
+
+
+/* CAPTCHA Image */
+
+.captcha-image-container {
+
+    width: 180px;
+    min-width: 180px;
+    height: 56px;
+
 }
 
 .captcha-img {
+
+    display: block;
     width: 180px;
     height: 56px;
+
     border: 1px solid #cbd5e1;
     border-radius: 8px;
+
     background-color: #f1f5f9;
+
     object-fit: contain;
+
 }
 
+
+/* CAPTCHA Error */
+
+.captcha-error {
+
+    width: 180px;
+    height: 56px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+
+    background: #fef2f2;
+    color: #dc2626;
+
+    font-size: 11px;
+    text-align: center;
+
+}
+
+
+/* Refresh Button */
+
 .captcha-refresh-btn {
+
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
+
     padding: 8px 12px;
+
     border: 1px solid #cbd5e1;
     border-radius: 8px;
+
     background-color: #f8fafc;
     color: #004B87;
+
     font-size: 13px;
     font-weight: 500;
+
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
+
 }
 
 .captcha-refresh-btn:hover {
+
     background-color: #e2e8f0;
     border-color: #94a3b8;
+
 }
 
+.captcha-refresh-btn:active {
+
+    transform: scale(0.98);
+
+}
+
+
+/* Django Validation Errors */
+
 .errorlist {
+
     color: #dc2626;
+
     font-size: 13px;
+
     margin-top: 4px;
+
     list-style: none;
+
     padding-left: 0;
+
+}
+
+
+/* Login Button */
+
+button[type="submit"] {
+
+    cursor: pointer;
+
 }
 
 </style>
