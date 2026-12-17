@@ -878,11 +878,14 @@ def sync_biometric_attendance(request):
 
 
 
+
 # ==========================================================
 # MCL BIOMETRIC API
 # ==========================================================
 
 import requests
+import json
+
 from datetime import date, datetime
 from django.http import JsonResponse
 from django.utils import timezone
@@ -898,18 +901,13 @@ from accounts.models import (
     CustomUser,
 )
 
-#mcl
-import requests
-
-from .models import TrainingSchedule, BiometricAPILog
-from accounts.models import SubsidiaryMaster, CustomUser
-
 
 def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
 
     # ------------------------------------------------------
-    # Get Employee IDs if not supplied
+    # GET EMPLOYEE IDs IF NOT SUPPLIED
     # ------------------------------------------------------
+
     if not employee_code:
 
         active_schedules = TrainingSchedule.objects.filter(
@@ -964,20 +962,13 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         employee_code = ",".join(sorted(set(employee_codes)))
 
     # ------------------------------------------------------
-    # MCL API
+    # MCL BIOMETRIC API CONFIGURATION
     # ------------------------------------------------------
 
     url = "https://dev.mclbiometric.in/notification/api/getAtt"
 
     headers = {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/138.0.0.0 Safari/537.36"
-        ),
-        "Referer": "https://dev.mclbiometric.in/",
+        "Content-Type": "application/json"
     }
 
     payload = {
@@ -986,26 +977,50 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
         "password": "welcome123",
         "fromdt": str(from_date),
         "todt": str(to_date),
-        "empids": employee_code
+        "empids": employee_code,
+        "empType": "EMP"
     }
+
+    # ------------------------------------------------------
+    # API REQUEST
+    # ------------------------------------------------------
 
     try:
 
-        response = requests.post(
+        request_payload = json.dumps(payload)
+
+        response = requests.request(
+            "POST",
             url,
-            json=payload,          # IMPORTANT
             headers=headers,
+            data=request_payload,
             timeout=60
         )
 
+        # --------------------------------------------------
+        # DEBUG LOGGING
+        # --------------------------------------------------
+
         print("=" * 80)
+        print("MCL BIOMETRIC API REQUEST")
+        print("=" * 80)
+
         print("URL          :", response.request.url)
         print("Method       :", response.request.method)
-        print("Request Body :", response.request.body)
+
+        print("Request Body :", {
+            **payload,
+            "password": "********"
+        })
+
         print("Status Code  :", response.status_code)
-        print("Headers Sent :", response.request.headers)
         print("Response     :", response.text)
+
         print("=" * 80)
+
+        # --------------------------------------------------
+        # RESPONSE HANDLING
+        # --------------------------------------------------
 
         response.raise_for_status()
 
@@ -1039,8 +1054,16 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
             "response": response.text if 'response' in locals() else ""
         }
 
-    print("Status:", status)
+    # ------------------------------------------------------
+    # FINAL STATUS
+    # ------------------------------------------------------
+
+    print("MCL API Status:", status)
     print("Response Data:", response_data)
+
+    # ------------------------------------------------------
+    # SAVE API LOG
+    # ------------------------------------------------------
 
     BiometricAPILog.objects.create(
         employee_code=employee_code,
@@ -1052,6 +1075,7 @@ def fetch_mcl_biometric_data(from_date, to_date, employee_code=""):
     )
 
     return response_data
+
 
 
 # ==========================================================
