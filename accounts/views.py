@@ -11,7 +11,13 @@ from django.contrib.auth import authenticate, login
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login
 from .forms import LoginForm
+from django.contrib.auth import authenticate, login, logout
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
 
+from .captcha import render_captcha_png, store_captcha_in_session, verify_captcha
+from .forms import CustomUserCreationForm, LoginForm
 
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.cache import never_cache
