@@ -44,33 +44,40 @@ def captcha_image_view(request):
     response['Pragma'] = 'no-cache'
     return response
 
+@never_cache
 def login_view(request):
     if request.user.is_authenticated:
         logout(request)
     if request.method == 'POST':
         form = LoginForm(request.POST)
         if form.is_valid():
-            username = form.cleaned_data['username']
-            password = form.cleaned_data['password']
-            user = authenticate(request, username=username, password=password)
-            if user is not None:
-                login(request, user)
-                if user.user_type == 'vtc':
-                    return redirect('vtc:dashboard')
-                elif user.user_type == 'mm':
-                    return redirect('mm:dashboard')
-                elif user.user_type == 'aso':
-                    return redirect('aso:dashboard')
-                elif user.user_type == 'sub':
-                    return redirect('sub:dashboard')
-                elif user.user_type == 'cil':
-                    return redirect('cil:dashboard')
-                elif user.is_superuser:
-                    return redirect('/admin/')
-                else:
-                    return redirect('accounts:home')
+            captcha_ok, captcha_error = verify_captcha(
+                request, form.cleaned_data['captcha']
+            )
+            if not captcha_ok:
+                form.add_error('captcha', captcha_error)
             else:
-                form.add_error(None, 'Invalid username or password')
+                username = form.cleaned_data['username']
+                password = form.cleaned_data['password']
+                user = authenticate(request, username=username, password=password)
+                if user is not None:
+                    login(request, user)
+                    if user.user_type == 'vtc':
+                        return redirect('vtc:dashboard')
+                    elif user.user_type == 'mm':
+                        return redirect('mm:dashboard')
+                    elif user.user_type == 'aso':
+                        return redirect('aso:dashboard')
+                    elif user.user_type == 'sub':
+                        return redirect('sub:dashboard')
+                    elif user.user_type == 'cil':
+                        return redirect('cil:dashboard')
+                    elif user.is_superuser:
+                        return redirect('/admin/')
+                    else:
+                        return redirect('accounts:home')
+                else:
+                    form.add_error(None, 'Invalid username or password')
     else:
         form = LoginForm()
     return render(request, 'accounts/login.html', {'form': form})
